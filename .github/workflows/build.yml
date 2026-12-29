@@ -67,12 +67,28 @@ jobs:
     - name: Compilazione e pacchetto ZIP (Windows 64-bit)
       shell: pwsh
       run: |
+        $ErrorActionPreference = 'Stop'
+        
+            - name: Compilazione e pacchetto ZIP (Windows 64-bit)
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
         $dir = Get-ChildItem -Path hamlib_latest -Directory | Select-Object -First 1
-        $hamlibDir = $dir.FullName -replace '\\','/'
+        if (-not $dir) {
+          throw "Directory Hamlib non trovata in hamlib_latest"
+        }
+        $hamlibDir = ($dir.FullName -replace '\\', '/')
         qmake CatRadio.pro "CONFIG+=release" "HAMLIB_PREFIX=$hamlibDir"
-        mingw32-make -j$env:NUMBER_OF_PROCESSORS
-        New-Item -ItemType Directory -Force -Path dist | Out-Null
+        $jobs = [int]$env:NUMBER_OF_PROCESSORS
+        if ($jobs -lt 1) {
+          $jobs = [Environment]::ProcessorCount
+        }
+        mingw32-make -j $jobs
         $exe = Get-ChildItem -Path . -Filter CatRadio.exe -Recurse | Select-Object -First 1
+        if (-not $exe) {
+          throw "CatRadio.exe non generato: compilazione fallita"
+        }
+        New-Item -ItemType Directory -Force -Path dist | Out-Null
         Copy-Item $exe.FullName -Destination dist/
         windeployqt dist/CatRadio.exe
         Copy-Item "$hamlibDir/bin/*.dll" -Destination dist/
