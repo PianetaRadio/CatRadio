@@ -64,45 +64,44 @@ jobs:
         Invoke-WebRequest -Uri "${{ needs.fetch-hamlib.outputs.win64_url }}" -OutFile hamlib-w64.zip
         Expand-Archive -Path hamlib-w64.zip -DestinationPath hamlib_latest
         
-    - name: Compilazione e pacchetto ZIP (Windows 64-bit)
-      shell: pwsh
-      run: |
-        $ErrorActionPreference = 'Stop'
-        $dir = Get-ChildItem -Path hamlib_latest -Directory | Select-Object -First 1
-        if (-not $dir) {
-          throw "Directory Hamlib non trovata in hamlib_latest"
-        }
-        $hamlibDir = ($dir.FullName -replace '\\', '/')
-        qmake CatRadio.pro "CONFIG+=release" "HAMLIB_PREFIX=$hamlibDir"
-        $jobs = [int]$env:NUMBER_OF_PROCESSORS
-        if ($jobs -lt 1) {
-          $jobs = [Environment]::ProcessorCount
-        }
-        mingw32-make -j $jobs
-        $exe = Get-ChildItem -Path . -Filter CatRadio.exe -Recurse | Select-Object -First 1
-        if (-not $exe) {
-          throw "CatRadio.exe non generato: compilazione fallita"
-        }
-        $stagingDir = Join-Path $env:RUNNER_TEMP 'catradio_dist'
-        $outDir     = Join-Path $env:RUNNER_TEMP 'catradio_pkg'
-        if (Test-Path $stagingDir) { Remove-Item -Recurse -Force $stagingDir }
-        if (Test-Path $outDir)     { Remove-Item -Recurse -Force $outDir }
-        New-Item -ItemType Directory -Force -Path $stagingDir, $outDir | Out-Null
-        Copy-Item $exe.FullName -Destination $stagingDir
-        windeployqt (Join-Path $stagingDir 'CatRadio.exe')
-        Copy-Item "$hamlibDir/bin/*.dll" -Destination $stagingDir
-        Copy-Item "$hamlibDir/bin/rigctld.exe" -Destination $stagingDir
-        $zipPath = Join-Path $outDir 'CatRadio-windows-x64.zip'
-        Compress-Archive -Path (Join-Path $stagingDir '*') -DestinationPath $zipPath -Force
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
-        try {
-          $zip.Entries | Select-Object -ExpandProperty FullName
-        }
-        finally {
-          $zip.Dispose()
-        }
-
+ - name: Compilazione e pacchetto ZIP (Windows 64-bit)
+   shell: pwsh
+   run: |
+     $ErrorActionPreference = 'Stop'
+     $dir = Get-ChildItem -Path hamlib_latest -Directory | Select-Object -First 1
+     if (-not $dir) {
+       throw "Directory Hamlib non trovata in hamlib_latest"
+     }
+     $hamlibDir = ($dir.FullName -replace '\\', '/')
+     qmake CatRadio.pro "CONFIG+=release" "HAMLIB_PREFIX=$hamlibDir"
+     $jobs = [int]$env:NUMBER_OF_PROCESSORS
+     if ($jobs -lt 1) {
+       $jobs = [Environment]::ProcessorCount
+     }
+     mingw32-make -j $jobs
+     $exe = Get-ChildItem -Path . -Filter CatRadio.exe -Recurse | Select-Object -First 1
+     if (-not $exe) {
+       throw "CatRadio.exe non generato: compilazione fallita"
+     }
+     $stagingDir = Join-Path $env:RUNNER_TEMP 'catradio_dist'
+     $outDir     = Join-Path $env:RUNNER_TEMP 'catradio_pkg'
+     if (Test-Path $stagingDir) { Remove-Item -Recurse -Force $stagingDir }
+     if (Test-Path $outDir)     { Remove-Item -Recurse -Force $outDir }
+     New-Item -ItemType Directory -Force -Path $stagingDir, $outDir | Out-Null
+     Copy-Item $exe.FullName -Destination $stagingDir
+     windeployqt (Join-Path $stagingDir 'CatRadio.exe')
+     Copy-Item "$hamlibDir/bin/*.dll" -Destination $stagingDir
+     Copy-Item "$hamlibDir/bin/rigctld.exe" -Destination $stagingDir
+     $zipPath = Join-Path $outDir 'CatRadio-windows-x64.zip'
+     Compress-Archive -Path (Join-Path $stagingDir '*') -DestinationPath $zipPath -Force
+     Add-Type -AssemblyName System.IO.Compression.FileSystem
+     $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+     try {
+       $zip.Entries | Select-Object -ExpandProperty FullName
+     } finally {
+       $zip.Dispose()
+     }
+     
  - name: Carica Artefatto Windows
    uses: actions/upload-artifact@v4
    with:
