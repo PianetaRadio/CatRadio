@@ -63,7 +63,7 @@ jobs:
       run: |
         Invoke-WebRequest -Uri "${{ needs.fetch-hamlib.outputs.win64_url }}" -OutFile hamlib-w64.zip
         Expand-Archive -Path hamlib-w64.zip -DestinationPath hamlib_latest
-
+        
     - name: Compilazione e pacchetto ZIP (Windows 64-bit)
       shell: pwsh
       run: |
@@ -83,22 +83,31 @@ jobs:
         if (-not $exe) {
           throw "CatRadio.exe non generato: compilazione fallita"
         }
-        if (Test-Path dist) { Remove-Item -Recurse -Force dist }
-        New-Item -ItemType Directory -Force -Path dist, artifacts | Out-Null
-        Copy-Item $exe.FullName -Destination dist/
-        windeployqt dist/CatRadio.exe
-        Copy-Item "$hamlibDir/bin/*.dll" -Destination dist/
-        Copy-Item "$hamlibDir/bin/rigctld.exe" -Destination dist/
-        $zipPath = Join-Path $PWD 'artifacts\CatRadio-windows-x64.zip'
-        if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
-        Compress-Archive -Path (Get-ChildItem -Path dist -Force).FullName -DestinationPath $zipPath
+        $stagingDir = Join-Path $env:RUNNER_TEMP 'catradio_dist'
+        $outDir     = Join-Path $env:RUNNER_TEMP 'catradio_pkg'
+        if (Test-Path $stagingDir) { Remove-Item -Recurse -Force $stagingDir }
+        if (Test-Path $outDir)     { Remove-Item -Recurse -Force $outDir }
+        New-Item -ItemType Directory -Force -Path $stagingDir, $outDir | Out-Null
+        Copy-Item $exe.FullName -Destination $stagingDir
+        windeployqt (Join-Path $stagingDir 'CatRadio.exe')
+        Copy-Item "$hamlibDir/bin/*.dll" -Destination $stagingDir
+        Copy-Item "$hamlibDir/bin/rigctld.exe" -Destination $stagingDir
+        $zipPath = Join-Path $outDir 'CatRadio-windows-x64.zip'
+        Compress-Archive -Path (Join-Path $stagingDir '*') -DestinationPath $zipPath -Force
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+        try {
+          $zip.Entries | Select-Object -ExpandProperty FullName
+        } finally {
+          $zip.Dispose()
+        }
 
-    - name: Carica Artefatto Windows
-      uses: actions/upload-artifact@v4
-      with:
-        name: CatRadio-windows-x64
-        path: artifacts/CatRadio-windows-x64.zip
-        retention-days: 30
+ - name: Carica Artefatto Windows
+   uses: actions/upload-artifact@v4
+   with:
+     name: CatRadio-windows-x64
+     path: ${{ runner.temp }}/catradio_pkg/CatRadio-windows-x64.zip
+     retention-days: 30
 
   build-deb:
     name: Linux .deb (${{ matrix.distro }} - ${{ matrix.arch_name }})
