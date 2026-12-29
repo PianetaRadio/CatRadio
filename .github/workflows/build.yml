@@ -1,0 +1,167 @@
+name: Build CatRadio Qt6 (CI Windows, Linux PC & RPi)
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fetch-hamlib:
+    name: Rileva ultima release Hamlib
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.get_latest.outputs.version }}
+      src_url: ${{ steps.get_latest.outputs.src_url }}
+      win64_url: ${{ steps.get_latest.outputs.win64_url }}
+    steps:
+    - name: Interroga API GitHub Hamlib/Hamlib
+      id: get_latest
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        DATA=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/Hamlib/Hamlib/releases/latest)
+        VER=$(echo "$DATA" | jq -r '.tag_name')
+        SRC_URL=$(echo "$DATA" | jq -r '.assets[] | select(.name | test("^hamlib-[0-9.]+\\.tar\\.gz$")) | .browser_download_url')
+        WIN64_URL=$(echo "$DATA" | jq -r '.assets[] | select(.name | test("^hamlib-w64-[0-9.]+\\.zip$")) | .browser_download_url')
+        echo "Ultima versione Hamlib trovata: $VER"
+        echo "version=$VER" >> "$GITHUB_OUTPUT"
+        echo "src_url=$SRC_URL" >> "$GITHUB_OUTPUT"
+        echo "win64_url=$WIN64_URL" >> "$GITHUB_OUTPUT"
+
+  build-windows:
+    name: Windows (x64)
+    needs: fetch-hamlib
+    runs-on: windows-latest
+
+    steps:
+    - name: Checkout del codice sorgente
+      uses: actions/checkout@v4
+
+    - name: Configurazione ambiente Qt6
+      uses: jurplel/install-qt-action@v3
+      with:
+        version: '6.5.3'
+        target: 'desktop'
+        arch: 'win64_mingw'
+        modules: 'qtserialport qtmultimedia'
+
+    - name: Cache pacchetto Hamlib w64 (${{ needs.fetch-hamlib.outputs.version }})
+      id: cache-hamlib-win
+      uses: actions/cache@v4
+      with:
+        path: hamlib_latest
+        key: hamlib-win64-${{ needs.fetch-hamlib.outputs.version }}
+
+    - name: Scarica ultima release Hamlib w64 (se non in cache)
+      if: steps.cache-hamlib-win.outputs.cache-hit != 'true'
+      shell: pwsh
+      run: |
+        Invoke-WebRequest -Uri "${{ needs.fetch-hamlib.outputs.win64_url }}" -OutFile hamlib-w64.zip
+        Expand-Archive -Path hamlib-w64.zip -DestinationPath hamlib_latest
+
+    - name: Compilazione e pacchetto ZIP (Windows 64-bit)
+      shell: pwsh
+      run: |
+        $dir = Get-ChildItem -Path hamlib_latest -Directory | Select-Object -First 1
+        $hamlibDir = $dir.FullName -replace '\\','/'
+        qmake CatRadio.pro "CONFIG+=release" "HAMLIB_PREFIX=$hamlibDir"
+        mingw32-make -j$env:NUMBER_OF_PROCESSORS
+        New-Item -ItemType Directory -Force -Path dist | Out-Null
+        $exe = Get-ChildItem -Path . -Filter CatRadio.exe -Recurse | Select-Object -First 1
+        Copy-Item $exe.FullName -Destination dist/
+        windeployqt dist/CatRadio.exe
+        Copy-Item "$hamlibDir/bin/*.dll" -Destination dist/
+        Copy-Item "$hamlibDir/bin/rigctld.exe" -Destination dist/
+        Compress-Archive -Path dist/* -DestinationPath CatRadio-windows-x64.zip
+
+    - name: Carica Artefatto Windows
+      uses: actions/upload-artifact@v4
+      with:
+        name: CatRadio-windows-x64
+        path: CatRadio-windows-x64.zip
+        retention-days: 30
+
+  build-deb:
+    name: Linux .deb (${{ matrix.distro }} - ${{ matrix.arch_name }})
+    needs: fetch-hamlib
+    runs-on: ${{ matrix.runner }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch_name: amd64
+            distro: ubuntu24.04
+            runner: ubuntu-latest
+            docker_image: ubuntu:24.04
+            platform: linux/amd64
+          - arch_name: arm64
+            distro: trixie
+            runner: ubuntu-24.04-arm
+            docker_image: arm64v8/debian:trixie
+            platform: linux/arm64
+          - arch_name: armhf
+            distro: trixie
+            runner: ubuntu-latest
+            docker_image: arm32v7/debian:trixie
+            platform: linux/arm/v7
+
+    steps:
+    - name: Checkout del codice sorgente
+      uses: actions/checkout@v4
+
+    - name: Attiva QEMU (solo per 32-bit armhf)
+      if: matrix.arch_name == 'armhf'
+      uses: docker/setup-qemu-action@v3
+      with:
+        platforms: arm
+
+    - name: Cache compilazione Hamlib ${{ needs.fetch-hamlib.outputs.version }}
+      uses: actions/cache@v4
+      with:
+        path: hamlib_install
+        key: hamlib-${{ needs.fetch-hamlib.outputs.version }}-${{ matrix.distro }}-${{ matrix.arch_name }}
+
+    - name: Compila Hamlib ${{ needs.fetch-hamlib.outputs.version }}, CatRadio e genera .deb
+      run: |
+        docker run --rm --platform ${{ matrix.platform }} \
+          -e DEBIAN_FRONTEND=noninteractive \
+          -v "${{ github.workspace }}:/workspace" \
+          -w /workspace \
+          ${{ matrix.docker_image }} \
+          bash -c "
+            set -e
+            apt-get update
+            apt-get install -y build-essential curl ca-certificates pkg-config libusb-1.0-0-dev libudev-dev \
+              dpkg-dev file qmake6 qt6-base-dev qt6-serialport-dev qt6-multimedia-dev libgl-dev
+
+            if [ ! -f /workspace/hamlib_install/lib/libhamlib.so ]; then
+              mkdir -p /tmp/hamlib_src
+              curl -fsSL '${{ needs.fetch-hamlib.outputs.src_url }}' -o /tmp/hamlib.tar.gz
+              tar -xzf /tmp/hamlib.tar.gz -C /tmp/hamlib_src --strip-components=1
+              cd /tmp/hamlib_src
+              ./configure --prefix=/workspace/hamlib_install --disable-static --without-cxx-binding --without-perl-binding --without-python-binding --without-tcl-binding --without-lua-binding
+              make -j\$(nproc)
+              make install
+              cd /workspace
+            fi
+
+            qmake6 CatRadio.pro 'CONFIG+=release' 'HAMLIB_PREFIX=/workspace/hamlib_install'
+            make -j\$(nproc)
+
+            chmod +x build-deb.sh
+            ./build-deb.sh '1.5.0~git${GITHUB_SHA::7}~${{ matrix.distro }}' '${{ matrix.arch_name }}' '/workspace/hamlib_install'
+            chmod -R a+rwX hamlib_install catradio_*_${{ matrix.arch_name }}.deb
+          "
+
+    - name: Carica Artefatto .deb (${{ matrix.distro }}-${{ matrix.arch_name }})
+      uses: actions/upload-artifact@v4
+      with:
+        name: catradio-${{ matrix.distro }}-${{ matrix.arch_name }}-deb
+        path: catradio_*_${{ matrix.arch_name }}.deb
+        retention-days: 30
