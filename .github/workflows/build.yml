@@ -68,11 +68,6 @@ jobs:
       shell: pwsh
       run: |
         $ErrorActionPreference = 'Stop'
-        
-            - name: Compilazione e pacchetto ZIP (Windows 64-bit)
-      shell: pwsh
-      run: |
-        $ErrorActionPreference = 'Stop'
         $dir = Get-ChildItem -Path hamlib_latest -Directory | Select-Object -First 1
         if (-not $dir) {
           throw "Directory Hamlib non trovata in hamlib_latest"
