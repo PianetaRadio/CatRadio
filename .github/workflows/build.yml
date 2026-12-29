@@ -98,7 +98,8 @@ jobs:
         $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
         try {
           $zip.Entries | Select-Object -ExpandProperty FullName
-        } finally {
+        }
+        finally {
           $zip.Dispose()
         }
 
