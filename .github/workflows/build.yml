@@ -83,18 +83,21 @@ jobs:
         if (-not $exe) {
           throw "CatRadio.exe non generato: compilazione fallita"
         }
-        New-Item -ItemType Directory -Force -Path dist | Out-Null
+        if (Test-Path dist) { Remove-Item -Recurse -Force dist }
+        New-Item -ItemType Directory -Force -Path dist, artifacts | Out-Null
         Copy-Item $exe.FullName -Destination dist/
         windeployqt dist/CatRadio.exe
         Copy-Item "$hamlibDir/bin/*.dll" -Destination dist/
         Copy-Item "$hamlibDir/bin/rigctld.exe" -Destination dist/
-        Compress-Archive -Path dist/* -DestinationPath CatRadio-windows-x64.zip
+        $zipPath = Join-Path $PWD 'artifacts\CatRadio-windows-x64.zip'
+        if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
+        Compress-Archive -Path (Get-ChildItem -Path dist -Force).FullName -DestinationPath $zipPath
 
     - name: Carica Artefatto Windows
       uses: actions/upload-artifact@v4
       with:
         name: CatRadio-windows-x64
-        path: CatRadio-windows-x64.zip
+        path: artifacts/CatRadio-windows-x64.zip
         retention-days: 30
 
   build-deb:
