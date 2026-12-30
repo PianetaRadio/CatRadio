@@ -15,10 +15,24 @@ jobs:
     name: Check latest Hamlib release
     runs-on: ubuntu-latest
     outputs:
+      app_version: ${{ steps.app.outputs.version }}
       version: ${{ steps.get_latest.outputs.version }}
       src_url: ${{ steps.get_latest.outputs.src_url }}
       win64_url: ${{ steps.get_latest.outputs.win64_url }}
+      win32_url: ${{ steps.get_latest.outputs.win32_url }}
     steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Compute CatRadio version
+        id: app
+        run: |
+          set -euo pipefail
+          BASE=$(sed -nE 's/^VERSION[[:space:]]*=[[:space:]]*([0-9.]+).*/\1/p' CatRadio.pro)
+          test -n "$BASE"
+          DATE=$(git log -1 --format=%cd --date=format:%Y%m%d)
+          echo "version=${BASE}~git${DATE}.${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
       - name: Query Hamlib GitHub API
         id: get_latest
         env:
@@ -32,17 +46,35 @@ jobs:
           VER=$(echo "$DATA" | jq -r '.tag_name')
           SRC_URL=$(echo "$DATA" | jq -r '[.assets[] | select(.name | test("^hamlib-[0-9.]+\\.tar\\.gz$")) | .browser_download_url] | first // empty')
           WIN64_URL=$(echo "$DATA" | jq -r '[.assets[] | select(.name | test("^hamlib-w64-[0-9.]+\\.zip$")) | .browser_download_url] | first // empty')
+          WIN32_URL=$(echo "$DATA" | jq -r '[.assets[] | select(.name | test("^hamlib-w32-[0-9.]+\\.zip$")) | .browser_download_url] | first // empty')
           echo "Hamlib version: $VER"
           {
             echo "version=$VER"
             echo "src_url=$SRC_URL"
             echo "win64_url=$WIN64_URL"
+            echo "win32_url=$WIN32_URL"
           } >> "$GITHUB_OUTPUT"
 
   build-windows:
-    name: Windows (x64)
+    name: Windows (${{ matrix.arch }})
     needs: fetch-hamlib
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            hamlib: w64
+            qt_version: '6.5.3'
+            qt_arch: win64_mingw
+            qt_modules: 'qtserialport qtmultimedia'
+            qt_tools: ''
+          - arch: x86
+            hamlib: w32
+            qt_version: '5.15.2'
+            qt_arch: win32_mingw81
+            qt_modules: ''
+            qt_tools: 'tools_mingw,qt.tools.win32_mingw810'
     defaults:
       run:
         shell: pwsh
@@ -50,30 +82,34 @@ jobs:
       - name: Checkout source code
         uses: actions/checkout@v4
 
-      - name: Setup Qt6 MinGW
+      - name: Setup Qt ${{ matrix.qt_version }} MinGW
         uses: jurplel/install-qt-action@v3
         with:
-          version: '6.5.3'
+          version: ${{ matrix.qt_version }}
           target: 'desktop'
-          arch: 'win64_mingw'
-          modules: 'qtserialport qtmultimedia'
+          arch: ${{ matrix.qt_arch }}
+          modules: ${{ matrix.qt_modules }}
+          tools: ${{ matrix.qt_tools }}
 
-      - name: Cache Hamlib w64 (${{ needs.fetch-hamlib.outputs.version }})
+      - name: Use 32-bit MinGW
+        if: matrix.arch == 'x86'
+        run: |
+          "$env:IQTA_TOOLS\mingw810_32\bin" >> $env:GITHUB_PATH
+
+      - name: Cache Hamlib ${{ matrix.hamlib }} (${{ needs.fetch-hamlib.outputs.version }})
         id: cache-hamlib-win
         uses: actions/cache@v4
         with:
           path: hamlib_latest
-          key: hamlib-win64-${{ needs.fetch-hamlib.outputs.version }}
-          restore-keys: |
-            hamlib-win64-
+          key: hamlib-${{ matrix.hamlib }}-${{ needs.fetch-hamlib.outputs.version }}
 
-      - name: Provision Hamlib w64
+      - name: Provision Hamlib ${{ matrix.hamlib }}
         if: steps.cache-hamlib-win.outputs.cache-hit != 'true'
         run: |
           $ErrorActionPreference = 'Stop'
-          $zip = Join-Path $env:RUNNER_TEMP 'hamlib-w64.zip'
+          $zip = Join-Path $env:RUNNER_TEMP 'hamlib.zip'
           if (Test-Path hamlib_latest) { Remove-Item -Recurse -Force hamlib_latest }
-          Invoke-WebRequest -Uri "${{ needs.fetch-hamlib.outputs.win64_url }}" -OutFile $zip
+          Invoke-WebRequest -Uri "${{ matrix.arch == 'x86' && needs.fetch-hamlib.outputs.win32_url || needs.fetch-hamlib.outputs.win64_url }}" -OutFile $zip
           Expand-Archive -Path $zip -DestinationPath hamlib_latest
 
       - name: Export HAMLIB_PREFIX
@@ -106,14 +142,14 @@ jobs:
           windeployqt (Join-Path $dist 'CatRadio.exe')
           Copy-Item "$env:HAMLIB_PREFIX/bin/*.dll" -Destination $dist
           Copy-Item "$env:HAMLIB_PREFIX/bin/rigctld.exe" -Destination $dist
-          $zipOut = Join-Path $env:RUNNER_TEMP 'CatRadio-windows-x64.zip'
+          $zipOut = Join-Path $env:RUNNER_TEMP 'catradio-${{ needs.fetch-hamlib.outputs.app_version }}-windows-${{ matrix.arch }}.zip'
           Compress-Archive -Path (Join-Path $dist '*') -DestinationPath $zipOut -Force
           "CATRADIO_WIN_ZIP=$zipOut" >> $env:GITHUB_ENV
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CatRadio-windows-x64
+          name: catradio-windows-${{ matrix.arch }}-zip
           path: ${{ env.CATRADIO_WIN_ZIP }}
           retention-days: 30
 
@@ -126,7 +162,7 @@ jobs:
       matrix:
         include:
           - arch_name: amd64
-            distro: ubuntu24.04
+            distro: noble
             runner: ubuntu-latest
             docker_image: ubuntu:24.04
             platform: linux/amd64
@@ -197,8 +233,8 @@ jobs:
               make -j\$(nproc)
 
               chmod +x build-deb.sh
-              ./build-deb.sh '1.5.0~git${GITHUB_SHA::7}~${{ matrix.distro }}' '${{ matrix.arch_name }}' '/workspace/hamlib_install'
-              chmod -R a+rwX hamlib_install catradio_*_${{ matrix.arch_name }}.deb catradio_*_${{ matrix.arch_name }}.tar.gz
+              ./build-deb.sh '${{ needs.fetch-hamlib.outputs.app_version }}' '${{ matrix.arch_name }}' '/workspace/hamlib_install' '${{ matrix.distro }}'
+              chmod -R a+rwX hamlib_install catradio_*_${{ matrix.arch_name }}.deb catradio-*-${{ matrix.arch_name }}.tar.gz
             "
 
       - name: Upload .deb artifact (${{ matrix.distro }}-${{ matrix.arch_name }})
@@ -212,5 +248,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: catradio-${{ matrix.distro }}-${{ matrix.arch_name }}-targz
-          path: catradio_*_${{ matrix.arch_name }}.tar.gz
+          path: catradio-*-${{ matrix.arch_name }}.tar.gz
           retention-days: 30
