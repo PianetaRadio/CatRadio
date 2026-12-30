@@ -102,3 +102,9 @@ chmod 755 "${STAGE_DIR}/DEBIAN/postinst"
 
 dpkg-deb --root-owner-group --build "${STAGE_DIR}" "catradio_${VERSION}_${ARCH}.deb"
 echo "Package created: catradio_${VERSION}_${ARCH}.deb"
+# Portable archive with the same files as the .deb package
+TARBALL="catradio_${VERSION}_${ARCH}.tar.gz"
+tar -czf "${TARBALL}" --owner=0 --group=0 \
+    --transform "s,^usr,catradio_${VERSION}_${ARCH}/usr," \
+    -C "${STAGE_DIR}" usr
+echo "Archive created: ${TARBALL}"
