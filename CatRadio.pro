@@ -83,19 +83,29 @@ win32 {
     equals(QMAKE_HOST.arch, x86_64) {   #Win64
         message("Build Win64")
         DESTDIR = $$PWD/release/win64/CatRadio/
-        LIBS += -L$$PWD/hamlib/ -lhamlib
-        INCLUDEPATH += $$PWD/hamlib
+        isEmpty(HAMLIB_PREFIX) {
+            LIBS += -L$$PWD/hamlib/ -lhamlib
+            INCLUDEPATH += $$PWD/hamlib
+        } else {
+            LIBS += -L$$HAMLIB_PREFIX/lib/gcc -lhamlib
+            INCLUDEPATH += $$HAMLIB_PREFIX/include $$HAMLIB_PREFIX/include/hamlib
+        }
     }
 }
 
 # Linux
 unix:!macx {
     message("Build Linux")
-    LIBS += -L$$PWD/hamlib/ -lhamlib
-    INCLUDEPATH += $$PWD/hamlib
+    isEmpty(HAMLIB_PREFIX) {
+        LIBS += -L$$PWD/hamlib/ -lhamlib
+        INCLUDEPATH += $$PWD/hamlib
+    } else {
+        LIBS += -L$$HAMLIB_PREFIX/lib -lhamlib
+        INCLUDEPATH += $$HAMLIB_PREFIX/include $$HAMLIB_PREFIX/include/hamlib
+    }
     QMAKE_LFLAGS += -Wl,-rpath,\\$\$ORIGIN/hamlib/ #Set runtime shared libraries path to use local hamlib library
 }
 
 RESOURCES += qdarkstyle/dark/darkstyle.qrc  #Include darkstyle
 
-QMAKE_LFLAGS += -no-pie #No Position Indipendent Executable
+QMAKE_LFLAGS += -no-pie #No Position Independent Executable

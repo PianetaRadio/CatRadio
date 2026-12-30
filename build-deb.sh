@@ -8,7 +8,7 @@ HAMLIB_PREFIX="${3:-/opt/hamlib}"
 PKG_NAME="catradio"
 STAGE_DIR="deb_build/${PKG_NAME}_${VERSION}_${ARCH}"
 
-echo "Creazione pacchetto Debian per ${PKG_NAME} v${VERSION} (${ARCH}) con Hamlib da ${HAMLIB_PREFIX}..."
+echo "Creating Debian package for ${PKG_NAME} v${VERSION} (${ARCH}) with Hamlib from ${HAMLIB_PREFIX}..."
 
 rm -rf deb_build
 mkdir -p "${STAGE_DIR}/DEBIAN"
@@ -17,21 +17,24 @@ mkdir -p "${STAGE_DIR}/usr/lib/catradio"
 mkdir -p "${STAGE_DIR}/usr/share/applications"
 mkdir -p "${STAGE_DIR}/usr/share/pixmaps"
 
-# Eseguibile principale
+# Main executable
 install -m 755 CatRadio "${STAGE_DIR}/usr/bin/catradio"
 strip "${STAGE_DIR}/usr/bin/catradio"
+# Look for libhamlib in /usr/lib/catradio
+patchelf --set-rpath '$ORIGIN/../lib/catradio' "${STAGE_DIR}/usr/bin/catradio"
 ln -s catradio "${STAGE_DIR}/usr/bin/CatRadio"
 
-# Bundling ultima Hamlib e rigctld in /usr/lib/catradio
+# Bundle the latest Hamlib and rigctld in /usr/lib/catradio
 cp -a "${HAMLIB_PREFIX}"/lib/libhamlib.so* "${STAGE_DIR}/usr/lib/catradio/"
 find "${STAGE_DIR}/usr/lib/catradio/" -type f -name "libhamlib.so*" -exec strip --strip-unneeded {} +
 
 if [ -f "${HAMLIB_PREFIX}/bin/rigctld" ]; then
     install -m 755 "${HAMLIB_PREFIX}/bin/rigctld" "${STAGE_DIR}/usr/lib/catradio/rigctld"
     strip "${STAGE_DIR}/usr/lib/catradio/rigctld"
+    patchelf --set-rpath '$ORIGIN' "${STAGE_DIR}/usr/lib/catradio/rigctld"
 fi
 
-# Icona e file .desktop
+# Icon and .desktop file
 install -m 644 catradio.png "${STAGE_DIR}/usr/share/pixmaps/catradio.png"
 
 cat <<EOF > "${STAGE_DIR}/usr/share/applications/CatRadio.desktop"
@@ -47,7 +50,7 @@ StartupNotify=true
 EOF
 chmod 644 "${STAGE_DIR}/usr/share/applications/CatRadio.desktop"
 
-# Calcolo automatico dipendenze (Qt5 o Qt6 + libusb, senza dipendere da libhamlib4 di sistema)
+# Compute dependencies automatically (Qt5 or Qt6 + libusb, without relying on the system libhamlib4)
 mkdir -p debian
 cat <<EOF > debian/control
 Source: ${PKG_NAME}
@@ -59,6 +62,7 @@ SHLIB_DEPS=$(dpkg-shlibdeps -O \
     -l"${STAGE_DIR}/usr/lib/catradio" \
     --ignore-missing-info \
     "${STAGE_DIR}/usr/bin/catradio" \
+    "${STAGE_DIR}/usr/lib/catradio/rigctld" \
     "${STAGE_DIR}/usr/lib/catradio/"libhamlib.so.*.* \
     | sed 's/^shlibs:Depends=//')
 rm -rf debian
@@ -89,12 +93,12 @@ if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database -q || true
 fi
 echo "--------------------------------------------------------"
-echo " CatRadio installato con successo (con Hamlib aggiornata integrata)!"
-echo " Per accedere alle porte USB (/dev/ttyUSB* o /dev/ttyACM*):"
+echo " CatRadio installed successfully (with up-to-date bundled Hamlib)!"
+echo " To access the USB ports (/dev/ttyUSB* or /dev/ttyACM*):"
 echo "   sudo usermod -aG dialout \$USER"
 echo "--------------------------------------------------------"
 EOF
 chmod 755 "${STAGE_DIR}/DEBIAN/postinst"
 
 dpkg-deb --root-owner-group --build "${STAGE_DIR}" "catradio_${VERSION}_${ARCH}.deb"
-echo "Pacchetto generato: catradio_${VERSION}_${ARCH}.deb"
+echo "Package created: catradio_${VERSION}_${ARCH}.deb"
