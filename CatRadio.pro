@@ -73,14 +73,19 @@ win32 {
     RC_ICONS = catradio.ico
     QMAKE_TARGET_COPYRIGHT = IZ8EWD
 
-    equals(QMAKE_HOST.arch, x86) {      #Win32
+    equals(QT_ARCH, i386) {      #Win32
         message("Build Win32")
         DESTDIR = $$PWD/release/win32/CatRadio/
-        LIBS += -L$$PWD/hamlib_w32/ -lhamlib
-        INCLUDEPATH += $$PWD/hamlib_w32
+        isEmpty(HAMLIB_PREFIX) {
+            LIBS += -L$$PWD/hamlib_w32/ -lhamlib
+            INCLUDEPATH += $$PWD/hamlib_w32
+        } else {
+            LIBS += -L$$HAMLIB_PREFIX/lib/gcc -lhamlib
+            INCLUDEPATH += $$HAMLIB_PREFIX/include $$HAMLIB_PREFIX/include/hamlib
+        }
     }
 
-    equals(QMAKE_HOST.arch, x86_64) {   #Win64
+    equals(QT_ARCH, x86_64) {   #Win64
         message("Build Win64")
         DESTDIR = $$PWD/release/win64/CatRadio/
         isEmpty(HAMLIB_PREFIX) {
