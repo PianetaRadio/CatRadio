@@ -151,7 +151,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     //display name and version in the window title
     QString version = QString::number(VERSION_MAJ)+"."+QString::number(VERSION_MIN)+"."+QString::number(VERSION_MIC);
-    this->setWindowTitle("CatRadio v."+version+" (Beta)");
+    this->setWindowTitle("CatRadio v."+version);
     qInfo() << "CatRadio v."+version;
 
     //Dark theme

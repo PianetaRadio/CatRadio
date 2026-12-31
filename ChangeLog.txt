@@ -3,18 +3,18 @@ CatRadio
 Change log
 (+ New, * Updated, - Removed)
 
-1.5.0 - 2026-xx-xx
+1.5.0 - 2026-12-31
 	+ Manage Hamlib NET rigctld utility (experimental)
 	+ Sort rig list
 	+ Debug log file
 	+ Voice memory keyer (radio or CatRadio)
 	+ CW memory keyer (radio or WinKeyer)
 	+ Check hamlib version on startup
-	+ Load/Save config file
+	+ Load/Save config file 
 	* Improved Setup window
 	* Display software version in the window title
 	* Bug fix: IF shift
-	* Updated to library Hamlib 4.65
+	* Updated to library Hamlib 4.7.2
 
 1.4.0 - 2024-03-17
 	+ Auto Connect option
