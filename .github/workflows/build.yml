@@ -5,6 +5,11 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -26,12 +31,22 @@ jobs:
 
       - name: Compute CatRadio version
         id: app
+        env:
+          IS_RELEASE: ${{ inputs.release == true }}
         run: |
           set -euo pipefail
           BASE=$(sed -nE 's/^VERSION[[:space:]]*=[[:space:]]*([0-9.]+).*/\1/p' CatRadio.pro)
           test -n "$BASE"
           DATE=$(git log -1 --format=%cd --date=format:%Y%m%d)
-          echo "version=${BASE}~git${DATE}.${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          VERSION="${BASE}~git${DATE}.${GITHUB_SHA::7}"
+          if [ "$IS_RELEASE" = "true" ]; then
+            if [ "$GITHUB_REF_NAME" != "v${BASE}" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match VERSION ${BASE} in CatRadio.pro"
+              exit 1
+            fi
+            VERSION="$BASE"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Query Hamlib GitHub API
         id: get_latest
@@ -142,6 +157,18 @@ jobs:
           windeployqt (Join-Path $dist 'CatRadio.exe')
           Copy-Item "$env:HAMLIB_PREFIX/bin/*.dll" -Destination $dist
           Copy-Item "$env:HAMLIB_PREFIX/bin/rigctld.exe" -Destination $dist
+          Copy-Item LICENSE, ChangeLog.txt -Destination $dist
+          $lic = Join-Path $dist 'Hamlib'
+          New-Item -ItemType Directory -Force -Path $lic | Out-Null
+          foreach ($name in 'LICENSE', 'COPYING', 'COPYING.LIB') {
+            $src = "$env:HAMLIB_PREFIX/$name.txt", "$env:HAMLIB_PREFIX/$name" |
+              Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $src) { throw "Hamlib license file not found: $name" }
+            Copy-Item $src -Destination (Join-Path $lic "$name.txt")
+          }
+          $qds = Join-Path $dist 'QDarkStyleSheet'
+          New-Item -ItemType Directory -Force -Path $qds | Out-Null
+          Copy-Item qdarkstyle/LICENSE.rst -Destination $qds
           $zipOut = Join-Path $env:RUNNER_TEMP 'catradio-${{ needs.fetch-hamlib.outputs.app_version }}-windows-${{ matrix.arch }}.zip'
           Compress-Archive -Path (Join-Path $dist '*') -DestinationPath $zipOut -Force
           "CATRADIO_WIN_ZIP=$zipOut" >> $env:GITHUB_ENV
@@ -175,13 +202,13 @@ jobs:
             platform: linux/arm64
             qmake: qmake6
             qt_packages: qmake6 qt6-base-dev qt6-serialport-dev qt6-multimedia-dev
-          # - arch_name: armhf
-            # distro: trixie
-            # runner: ubuntu-latest
-            # docker_image: arm32v7/debian:trixie
-            # platform: linux/arm/v7
-            # qmake: qmake6
-            # qt_packages: qmake6 qt6-base-dev qt6-serialport-dev qt6-multimedia-dev
+          - arch_name: armhf
+            distro: trixie
+            runner: ubuntu-latest
+            docker_image: arm32v7/debian:trixie
+            platform: linux/arm/v7
+            qmake: qmake6
+            qt_packages: qmake6 qt6-base-dev qt6-serialport-dev qt6-multimedia-dev
           - arch_name: armhf
             distro: bookworm
             runner: ubuntu-latest
@@ -203,7 +230,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: hamlib_install
-          key: hamlib-${{ needs.fetch-hamlib.outputs.version }}-${{ matrix.distro }}-${{ matrix.arch_name }}
+          key: hamlib-${{ needs.fetch-hamlib.outputs.version }}-${{ matrix.distro }}-${{ matrix.arch_name }}-lic
 
       - name: Build Hamlib ${{ needs.fetch-hamlib.outputs.version }}, CatRadio, .deb and .tar.gz
         run: |
@@ -218,7 +245,7 @@ jobs:
               apt-get install -y build-essential curl ca-certificates pkg-config libusb-1.0-0-dev libudev-dev \
                 dpkg-dev file libgl-dev patchelf ${{ matrix.qt_packages }}
 
-              if [ ! -f /workspace/hamlib_install/lib/libhamlib.so ]; then
+              if [ ! -f /workspace/hamlib_install/lib/libhamlib.so ] || [ ! -f /workspace/hamlib_install/LICENSE ]; then
                 mkdir -p /tmp/hamlib_src
                 curl -fsSL '${{ needs.fetch-hamlib.outputs.src_url }}' -o /tmp/hamlib.tar.gz
                 tar -xzf /tmp/hamlib.tar.gz -C /tmp/hamlib_src --strip-components=1
@@ -226,14 +253,15 @@ jobs:
                 ./configure --prefix=/workspace/hamlib_install --disable-static --without-cxx-binding --without-perl-binding --without-python-binding --without-tcl-binding --without-lua-binding
                 make -j\$(nproc)
                 make install
+                cp LICENSE COPYING COPYING.LIB /workspace/hamlib_install/
                 cd /workspace
               fi
 
               ${{ matrix.qmake }} CatRadio.pro 'CONFIG+=release' 'HAMLIB_PREFIX=/workspace/hamlib_install'
               make -j\$(nproc)
 
-              chmod +x build-deb.sh
-              ./build-deb.sh '${{ needs.fetch-hamlib.outputs.app_version }}' '${{ matrix.arch_name }}' '/workspace/hamlib_install' '${{ matrix.distro }}'
+              chmod +x scripts/build-deb.sh
+              ./scripts/build-deb.sh '${{ needs.fetch-hamlib.outputs.app_version }}' '${{ matrix.arch_name }}' '/workspace/hamlib_install' '${{ matrix.distro }}'
               chmod -R a+rwX hamlib_install catradio_*_${{ matrix.arch_name }}.deb catradio-*-${{ matrix.arch_name }}.tar.gz
             "
 
