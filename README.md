@@ -36,14 +36,16 @@ All versions are on the [Releases page](https://github.com/PianetaRadio/CatRadio
 
 ### Builds
 
-| System | Arch | Qt | Hamlib |
-|---|---|---|---|
-| Windows | x64 | 6.5.3 | Official w64 binaries |
-| Windows | x86 | 5.15.2 | Official w32 binaries |
-| Ubuntu 24.04 (noble) | amd64 | 6 (distro) | Built from source |
-| Debian 13 (trixie) | arm64 | 6 (distro) | Built from source |
-| Debian 13 (trixie) | armhf | 6 (distro) | Built from source |
-| Debian 12 (bookworm) | armhf | 5 (distro) | Built from source |
+| System | Arch | For | Qt | Hamlib |
+|---|---|---|---|---|
+| Windows | x64 | PC, 64-bit | 6.5.3 | Official w64 binaries |
+| Windows | x86 | PC, 32-bit | 5.15.2 | Official w32 binaries |
+| Ubuntu 24.04 (noble) | amd64 | PC, 64-bit | 6 (distro) | Built from source |
+| Ubuntu 26.04 (resolute) | amd64 | PC, 64-bit | 6 (distro) | Built from source |
+| Debian 13 (trixie) | amd64 | PC, 64-bit | 6 (distro) | Built from source |
+| Debian 13 (trixie) | arm64 | Raspberry Pi, 64-bit OS | 6 (distro) | Built from source |
+| Debian 13 (trixie) | armhf | Raspberry Pi, 32-bit OS | 6 (distro) | Built from source |
+| Debian 12 (bookworm) | armhf | Raspberry Pi, 32-bit OS | 5 (distro) | Built from source |
 
 The latest Hamlib release available at build time is used.
 
