@@ -195,6 +195,20 @@ jobs:
             platform: linux/amd64
             qmake: qmake6
             qt_packages: qmake6 qt6-base-dev qt6-serialport-dev qt6-multimedia-dev
+          - arch_name: amd64
+            distro: resolute
+            runner: ubuntu-latest
+            docker_image: ubuntu:26.04
+            platform: linux/amd64
+            qmake: qmake6
+            qt_packages: qmake6 qt6-base-dev qt6-serialport-dev qt6-multimedia-dev
+          - arch_name: amd64
+            distro: trixie
+            runner: ubuntu-latest
+            docker_image: debian:trixie
+            platform: linux/amd64
+            qmake: qmake6
+            qt_packages: qmake6 qt6-base-dev qt6-serialport-dev qt6-multimedia-dev
           - arch_name: arm64
             distro: trixie
             runner: ubuntu-24.04-arm
