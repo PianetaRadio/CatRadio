@@ -10,6 +10,9 @@ on:
       release:
         type: boolean
         default: false
+    outputs:
+      app_version:
+        value: ${{ jobs.fetch-hamlib.outputs.app_version }}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -40,7 +43,7 @@ jobs:
           DATE=$(git log -1 --format=%cd --date=format:%Y%m%d)
           VERSION="${BASE}~git${DATE}.${GITHUB_SHA::7}"
           if [ "$IS_RELEASE" = "true" ]; then
-            if [ "$GITHUB_REF_NAME" != "v${BASE}" ]; then
+            if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "$BASE" ]; then
               echo "::error::Tag $GITHUB_REF_NAME does not match VERSION ${BASE} in CatRadio.pro"
               exit 1
             fi
@@ -230,6 +233,13 @@ jobs:
             platform: linux/arm/v7
             qmake: qmake
             qt_packages: qtbase5-dev qt5-qmake libqt5serialport5-dev qtmultimedia5-dev
+          - arch_name: armhf
+            distro: bullseye
+            runner: ubuntu-latest
+            docker_image: arm32v7/debian:bullseye
+            platform: linux/arm/v7
+            qmake: qmake
+            qt_packages: qtbase5-dev qt5-qmake libqt5serialport5-dev qtmultimedia5-dev
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
@@ -255,6 +265,15 @@ jobs:
             ${{ matrix.docker_image }} \
             bash -c "
               set -e
+              # Debian 11 is end of life: use the archive mirrors
+              if [ '${{ matrix.distro }}' = bullseye ]; then
+                printf '%s\n' \
+                  'deb http://archive.debian.org/debian bullseye main' \
+                  'deb http://archive.debian.org/debian bullseye-updates main' \
+                  'deb http://archive.debian.org/debian-security bullseye-security main' \
+                  > /etc/apt/sources.list
+                echo 'Acquire::Check-Valid-Until false;' > /etc/apt/apt.conf.d/99archive
+              fi
               apt-get update
               apt-get install -y build-essential curl ca-certificates pkg-config libusb-1.0-0-dev libudev-dev \
                 dpkg-dev file libgl-dev patchelf ${{ matrix.qt_packages }}

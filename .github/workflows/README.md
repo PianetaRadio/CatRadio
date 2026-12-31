@@ -5,7 +5,7 @@
 | File | Purpose |
 |---|---|
 | `build.yml` | Builds and packages CatRadio. Runs on push and pull request to `main`, and is reused by `release.yml`. |
-| `release.yml` | Publishes a release. Runs when a `v*` tag is pushed. |
+| `release.yml` | Publishes a release. Runs when a release is published. |
 
 Related files: `CatRadio.pro` (version number and build settings) and `scripts/build-deb.sh` (Linux `.deb` and `.tar.gz` packaging).
 
@@ -21,6 +21,7 @@ Related files: `CatRadio.pro` (version number and build settings) and `scripts/b
 | Debian 13 (trixie) | arm64 | 6 (distro) | built from source |
 | Debian 13 (trixie) | armhf | 6 (distro) | built from source |
 | Debian 12 (bookworm) | armhf | 5 (distro) | built from source |
+| Debian 11 (bullseye) | armhf | 5 (distro) | built from source |
 
 The latest Hamlib release available at build time is used.
 
@@ -62,15 +63,8 @@ The number is read from `VERSION` in `CatRadio.pro`.
 ## How to release
 
 1. Update `VERSION` in `CatRadio.pro`, commit and push.
-2. Check that `build.yml` succeeds on `main`.
-3. Push a tag matching `VERSION`:
+2. Check that `build.yml` succeeds on `main` and test the files.
+3. On GitHub open **Releases → Draft a new release**, choose the tag `v<version>` (existing or new), write the notes and press **Publish release**.
+4. `release.yml` builds the tagged commit and adds the files to the release.
 
-   ```bash
-   git tag v1.5.0
-   git push origin v1.5.0
-   ```
-
-4. `release.yml` builds everything and creates a **draft** release.
-5. Test the files, edit the notes and press **Publish release**.
-
-The release is created only if all builds succeed.
+The files appear only when all builds succeed. Saving a draft does not start the workflow.
