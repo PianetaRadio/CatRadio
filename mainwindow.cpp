@@ -2160,7 +2160,7 @@ void MainWindow::on_action_AboutCatRadio_triggered()
     msgBox.setIcon(QMessageBox::Information);
     msgBox.setStandardButtons(QMessageBox::Ok);
 
-    QPixmap icon("catradio.png");
+    QPixmap icon(":/catradio.png");
     msgBox.setIconPixmap(icon);
 
     msgBox.exec();

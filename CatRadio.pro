@@ -112,6 +112,7 @@ unix:!macx {
     QMAKE_LFLAGS += -Wl,-rpath,\\$\$ORIGIN/hamlib/ #Set runtime shared libraries path to use local hamlib library
 }
 
-RESOURCES += qdarkstyle/dark/darkstyle.qrc  #Include darkstyle
+RESOURCES += qdarkstyle/dark/darkstyle.qrc \  #Include darkstyle
+    icons.qrc #include icons
 
 QMAKE_LFLAGS += -no-pie #No Position Independent Executable

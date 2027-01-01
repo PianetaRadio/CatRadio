@@ -3,7 +3,8 @@ CatRadio
 Change log
 (+ New, * Updated, - Removed)
 
-1.5.1 - 2027-01-xx
+1.5.1 - 2027-01-02
+	* Bug fix: Catradio icon
 	* Bug fix: Standard path
 	* Bug fix: Setup dialog
 
