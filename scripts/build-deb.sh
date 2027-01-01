@@ -57,7 +57,7 @@ Exec=/usr/bin/catradio
 Icon=catradio
 Terminal=false
 Type=Application
-Categories=HamRadio;Utility;Electronics;
+Categories=HamRadio;Utility;
 StartupNotify=true
 EOF
 chmod 644 "${STAGE_DIR}/usr/share/applications/CatRadio.desktop"
