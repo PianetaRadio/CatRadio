@@ -25,6 +25,7 @@
 #include "rigdata.h"
 #include "guidata.h"
 #include "netrigctl.h"
+#include "apppaths.h"
 
 
 extern rigConnection rigCom;
@@ -83,7 +84,7 @@ void DialogNetRigctl::on_buttonBox_accepted()
     guiConf.rigctldPort = ui->spinBox_portNumber->value();
 
     //* Save settings in catradio.ini
-    QSettings configFile(QString("catradio.ini"), QSettings::IniFormat);
+    QSettings configFile(AppPaths::config("catradio.ini"), QSettings::IniFormat);
     configFile.setValue("autoRigctld", guiConf.autoRigctld);
     configFile.setValue("rigctldPort", guiConf.rigctldPort);
 }

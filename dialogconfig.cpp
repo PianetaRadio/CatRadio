@@ -22,6 +22,7 @@
 
 #include <QSettings>
 #include <QFile>
+#include <QSaveFile>
 #include <QTextStream>
 #include <QSerialPortInfo>
 #include <QMessageBox>
@@ -29,6 +30,7 @@
 
 #include "rigdata.h"
 #include "guidata.h"
+#include "apppaths.h"
 
 #include <hamlib/rig.h>
 
@@ -38,7 +40,59 @@ extern guiConfig guiConf;
 
 
 QString rigListFile = "rig.lst";    //Text file containing the list of rig supported by hamlib
-QFile rigFile(rigListFile);
+
+
+#ifdef RIGCAPS_NOT_CONST    //rig_caps is no longer constant starting from hamlib v.4.6
+using RigCapsPtr = struct rig_caps *;
+#else
+using RigCapsPtr = const struct rig_caps *;
+#endif
+
+static int printRigList(RigCapsPtr rigCaps, void *data) //Load rig list from hamlib and save into file rig.lst
+{
+    QTextStream &stream = *static_cast<QTextStream *>(data);
+    stream << rigCaps->rig_model << ' ' << rigCaps->mfg_name << ' ' << rigCaps->model_name << '\n';
+    return 1;
+}
+
+static bool checkRigFile(const QString &rigFilePath)
+{
+    QFile rigFile(rigFilePath);
+    if (!rigFile.open(QIODevice::ReadOnly | QIODevice::Text))
+    {
+        qWarning() << "Cannot open" << rigFilePath;
+        return false;   //not exist
+    }
+    if (rigFile.readLine().trimmed() != hamlib_version)
+    {
+        qInfo() << "Old version" << rigFilePath;
+        return false;   //old version
+    }
+    if (rigFile.readLine().trimmed().isEmpty())
+    {
+        qWarning() << "Empty" << rigFilePath;
+        return false;   //at least one rig after the header
+    }
+    return true;
+}
+
+static bool createRigFile(const QString &rigFilePath)
+{
+    QSaveFile rigFile(rigFilePath);
+    if (!rigFile.open(QIODevice::WriteOnly | QIODevice::Text))
+    {
+        qCritical() << "Cannot write" << rigFilePath << rigFile.errorString();
+        return false;
+    }
+
+    QTextStream stream(&rigFile);
+    stream << hamlib_version << '\n';
+    rig_load_all_backends();
+    rig_list_foreach(printRigList, &stream);
+    stream.flush();
+    qInfo() << "Create" << rigFilePath;
+    return rigFile.commit();
+}
 
 
 DialogConfig::DialogConfig(QWidget *parent) :
@@ -47,9 +101,11 @@ DialogConfig::DialogConfig(QWidget *parent) :
 {
     ui->setupUi(this);
 
+    const QString rigListPath = AppPaths::data(rigListFile);
+
     //* rigModel comboBox
-    if (!checkRigFile()) createRigFile();   //if rigFile does not exist or is not updated, create it
-    setComboBoxRigModel(rigListFile, 0);
+    if (!checkRigFile(rigListPath)) createRigFile(rigListPath);   //if rigFile does not exist or is not updated, create it
+    setComboBoxRigModel(rigListPath, 0);
 
     //* COM port
     ui->comboBox_comPort->clear();
@@ -113,14 +169,17 @@ int DialogConfig::findRigModel(QString rigModel)
 }
 
 
-void DialogConfig::setComboBoxRigModel(QString rigFileName, int sort)
+void DialogConfig::setComboBoxRigModel(const QString &rigListPath, int sort)
 {
     ui->comboBox_rigModel->clear(); //clear comboBox content
     ui->comboBox_rigModel->addItem(""); //first line empty
 
-    QFile rigFile(rigFileName);
-    rigFile.open(QIODevice::ReadOnly);    //Open file rig.lst
-    rigFile.seek(0);    //Goto to begin
+    QFile rigFile(rigListPath);
+    if (!rigFile.open(QIODevice::ReadOnly | QIODevice::Text))   //Open the rig list file
+    {
+        qWarning() << "Cannot read" << rigFile.fileName() << rigFile.errorString();
+        return;
+    }
     rigFile.readLine(); //Skip the first line
 
     QList<QPair<QString, QString>> rigItems;    //rigNum, rigName
@@ -250,6 +309,8 @@ void DialogConfig::on_buttonBox_accepted()
                 msgBox.setIcon(QMessageBox::Warning);
                 msgBox.setStandardButtons(QMessageBox::Ok);
                 msgBox.exec();
+
+                qWarning() << "IP address not valid";
             }
         }
         else    //COM port
@@ -268,6 +329,8 @@ void DialogConfig::on_buttonBox_accepted()
                 msgBox.setIcon(QMessageBox::Warning);
                 msgBox.setStandardButtons(QMessageBox::Ok);
                 msgBox.exec();
+
+                qWarning() << "COM port not valid";
             }
         }
 
@@ -282,7 +345,7 @@ void DialogConfig::on_buttonBox_accepted()
     rigCom.autoPowerOn = ui->checkBox_autoPowerOn->isChecked();
 
     //* Save settings in catradio.ini
-    QSettings configFile(QString("catradio.ini"), QSettings::IniFormat);
+    QSettings configFile(AppPaths::config("catradio.ini"), QSettings::IniFormat);
     configFile.setValue("rigModel", rigCom.rigModel);
     configFile.setValue("rigPort", rigCom.rigPort);
     configFile.setValue("serialSpeed", ui->comboBox_serialSpeed->currentText());
@@ -297,60 +360,6 @@ void DialogConfig::on_buttonBox_accepted()
     configFile.setValue("autoConnect", ui->checkBox_autoConnect->isChecked());
     configFile.setValue("autoPowerOn", ui->checkBox_autoPowerOn->isChecked());
     configFile.setValue("rigModelSort", guiConf.rigModelSort);
-}
-
-
-bool checkRigFile()
-{
-    if (!rigFile.exists()) //rig.lst not exist
-    {
-        qWarning() << "rig.lst not exist";
-        return false;
-    }
-    else    //check if rig.lst is updated
-    {
-        rigFile.open(QIODevice::ReadOnly);
-        rigFile.seek(0);
-        QString versionFile = rigFile.readLine();
-        rigFile.close();
-        if (versionFile.trimmed() != hamlib_version)    //rig.lst is old version
-        {
-            rigFile.remove();
-            qWarning() << "rig.lst not updated";
-            return false;
-        }
-    }
-    return true;
-}
-
-
-#ifdef RIGCAPS_NOT_CONST    //rig_caps is no longer constant starting from hamlib v.4.6
-int printRigList(struct rig_caps *rigCaps, void *data)    //Load rig list from hamlib and save into file rig.lst
-{
-    if (data) return 0;
-    QTextStream stream(&rigFile);
-    stream << rigCaps->rig_model << " " << rigCaps->mfg_name << " " << rigCaps->model_name << "\n";
-    return 1;
-}
-#else
-int printRigList(const struct rig_caps *rigCaps, void *data)
-{
-    if (data) return 0;
-    QTextStream stream(&rigFile);
-    stream << rigCaps->rig_model << " " << rigCaps->mfg_name << " " << rigCaps->model_name << "\n";
-    return 1;
-}
-#endif
-
-
-bool createRigFile()
-{
-    bool ret = rigFile.open(QIODevice::ReadWrite);
-    rigFile.write(hamlib_version);  //Write current Hamlib version in the file header
-    rigFile.write("\n");
-    rig_load_all_backends();    //Load all backends information
-    rig_list_foreach(printRigList, NULL);   //Create and write the rig list
-    return ret;
 }
 
 
@@ -369,44 +378,38 @@ void DialogConfig::on_checkBox_netRigctl_toggled(bool checked)
 
 void DialogConfig::on_comboBox_rigModel_currentIndexChanged(int index)
 {
-    int currentRig = 0;
-    RIG *rig;
+    if (index <= 0) return;
 
-    if (index > 0)
+    const int currentRig = findRigModel(ui->comboBox_rigModel->currentText());
+    if (!currentRig) return;
+    rigCom.rigModel = currentRig;
+
+    RIG *rig = rig_init(currentRig);
+    if (!rig)
     {
-        QString rigModel = ui->comboBox_rigModel->currentText();
-        currentRig = findRigModel(rigModel);
-        rigCom.rigModel = currentRig;
+        qWarning() << "rig_init failed for model" << currentRig;
+        return;
     }
 
-    if (currentRig)
+    if (rig->caps->port_type == RIG_PORT_SERIAL)
     {
-        rig = rig_init(currentRig);
-        if (rig->caps->port_type == RIG_PORT_SERIAL)
-        {
-            //ui->checkBox_netRigctl->setChecked(false);
-            ui->tabWidget_Config->setCurrentIndex(0);
-            setDialogSerialConfig(rig->caps->serial_data_bits, rig->caps->serial_parity, rig->caps->serial_stop_bits, rig->caps->serial_handshake);
-            //qDebug() << rig->caps->serial_data_bits << rig->caps->serial_parity << rig->caps->serial_stop_bits << rig->caps->serial_handshake;
-        }
-        else if (rig->caps->port_type == RIG_PORT_NETWORK)
-        {
-            ui->checkBox_netRigctl->setChecked(true);
-            ui->tabWidget_Config->setCurrentIndex(1);
-        }
-        else if (rig->caps->port_type == RIG_PORT_NONE)
-        {
-            ui->checkBox_netRigctl->setChecked(false);
-            ui->tabWidget_Config->setCurrentIndex(0);
-            ui->comboBox_comPort->clear();
-        }
+        ui->tabWidget_Config->setCurrentIndex(0);
+        setDialogSerialConfig(rig->caps->serial_data_bits, rig->caps->serial_parity,
+                              rig->caps->serial_stop_bits, rig->caps->serial_handshake);
+    }
+    else if (rig->caps->port_type == RIG_PORT_NETWORK)
+    {
+        ui->checkBox_netRigctl->setChecked(true);
+        ui->tabWidget_Config->setCurrentIndex(1);
+    }
+    else if (rig->caps->port_type == RIG_PORT_NONE)
+    {
+        ui->checkBox_netRigctl->setChecked(false);
+        ui->tabWidget_Config->setCurrentIndex(0);
+        ui->comboBox_comPort->clear();
     }
 
-    //if (index == 2 || index == 3 || index == 4)
-    //{
-    //    ui->checkBox_netRigctl->setChecked(true);
-    //    ui->tabWidget_Config->setCurrentIndex(1);
-    //}
+    rig_cleanup(rig);   //free the memory allocated by rig_init()
 }
 
 
@@ -421,6 +424,6 @@ void DialogConfig::on_checkBox_rigModelSort_toggled(bool checked)
     if (checked) guiConf.rigModelSort = 1;    //Alphabetically
     else guiConf.rigModelSort = 0;    //Numerically
 
-    setComboBoxRigModel(rigListFile, guiConf.rigModelSort);
+    setComboBoxRigModel(AppPaths::data(rigListFile), guiConf.rigModelSort);
     selectComboBoxRigModel(rigCom.rigModel);
 }

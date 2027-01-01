@@ -1,6 +1,6 @@
 /**
  ** This file is part of the CatRadio project.
- ** Copyright 2022-2026 Gianfranco Sordetti IZ8EWD <iz8ewd@pianetaradio.it>.
+ ** Copyright 2022-2027 Gianfranco Sordetti IZ8EWD <iz8ewd@pianetaradio.it>.
  **
  ** This program is free software: you can redistribute it and/or modify
  ** it under the terms of the GNU General Public License as published by
@@ -70,7 +70,7 @@ void DialogSetup::on_buttonBox_accepted()
     guiConf.debugMode = ui->checkBox_debug->isChecked();
 
     //* Save settings in catradio.ini
-    QSettings configFile("catradio.ini", QSettings::IniFormat);
+    QSettings configFile(AppPaths::config("catradio.ini"), QSettings::IniFormat);
     configFile.setValue("vfoDisplayMode", guiConf.vfoDisplayMode);
     configFile.setValue("darkTheme", guiConf.darkTheme);
     configFile.setValue("cwKeyerMode", guiConf.cwKeyerMode);

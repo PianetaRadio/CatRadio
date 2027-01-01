@@ -1,6 +1,6 @@
 /**
  ** This file is part of the CatRadio project.
- ** Copyright 2022-2026 Gianfranco Sordetti IZ8EWD <iz8ewd@pianetaradio.it>.
+ ** Copyright 2022-2027 Gianfranco Sordetti IZ8EWD <iz8ewd@pianetaradio.it>.
  **
  ** This program is free software: you can redistribute it and/or modify
  ** it under the terms of the GNU General Public License as published by
@@ -34,6 +34,7 @@
 #include "winkeyer.h"
 #include "netrigctl.h"
 #include "debuglogger.h"
+#include "apppaths.h"
 
 #include <QDebug>
 #include <QMessageBox>
@@ -90,7 +91,8 @@ MainWindow::MainWindow(QWidget *parent)
 {
     ui->setupUi(this);
 
-    QDir::setCurrent(QCoreApplication::applicationDirPath());   //set current path = application path
+    //QDir::setCurrent(QCoreApplication::applicationDirPath());   //set current path = application path
+    QSettings configFile(AppPaths::config("catradio.ini"), QSettings::IniFormat);
 
     timer = new QTimer(this);   //timer for rigDaemon thread call
 
@@ -117,19 +119,19 @@ MainWindow::MainWindow(QWidget *parent)
     workerThread.start();
 
     //* Load settings from catradio.ini
-    loadGuiConfig("catradio.ini");  //load GUI config
-    loadRigConfig("catradio.ini");  //load Rig config
+    loadGuiConfig(configFile);  //load GUI config
+    loadRigConfig(configFile);  //load Rig config
     //Voice memory
     if (guiConf.voiceKeyerMode == 1)    //CatRadio Voice Keyer
     {
         ui->action_Voice_Keyer->setEnabled(true);   //enable Voice Keyer menu
-        audioOutputInit("catradio.ini");     //init audio
+        audioOutputInit(configFile);     //init audio
     }
     //CW keyer
     if (guiConf.cwKeyerMode == 1)   //WinKeyer
     {
         ui->actionCW_Keyer->setEnabled(true);   //enable CW Keyer menu
-        loadCwKeyerConfig("catradio.ini");  //load CW Keyer config
+        loadCwKeyerConfig(configFile);  //load CW Keyer config
     }
 
     //* Debug
@@ -261,7 +263,7 @@ MainWindow::~MainWindow()
     }
 
     //* Save window settings
-    QSettings configFile(QString("catradio.ini"), QSettings::IniFormat);
+    QSettings configFile(AppPaths::config("catradio.ini"), QSettings::IniFormat);
     configFile.setValue("WindowSettings/geometry", saveGeometry());
     configFile.setValue("WindowSettings/state", saveState());
 
@@ -487,9 +489,9 @@ void MainWindow::guiInit()
 }
 
 
-void MainWindow::loadGuiConfig(QString configFileName)
+void MainWindow::loadGuiConfig(const QSettings &configFile)
 {
-    QSettings configFile(configFileName, QSettings::IniFormat);
+    //QSettings configFile(AppPaths::config(configFileName), QSettings::IniFormat);
 
     guiConf.vfoDisplayMode = configFile.value("vfoDisplayMode", 0).toInt();
     guiConf.darkTheme = configFile.value("darkTheme", false).toBool();
@@ -515,9 +517,9 @@ void MainWindow::loadGuiConfig(QString configFileName)
 }
 
 
-void MainWindow::loadRigConfig(QString configFileName)
+void MainWindow::loadRigConfig(const QSettings &configFile)
 {
-    QSettings configFile(configFileName, QSettings::IniFormat);
+    //QSettings configFile(configFileName, QSettings::IniFormat);
 
     rigCom.rigModel = configFile.value("rigModel", 0).toUInt();
     rigCom.rigPort = configFile.value("rigPort").toString();
@@ -538,10 +540,10 @@ void MainWindow::loadRigConfig(QString configFileName)
 }
 
 
-void MainWindow::audioOutputInit(QString configFileName)
+void MainWindow::audioOutputInit(const QSettings &configFile)
 {
     //Set audio file names associated to keyer memory buttons
-    QSettings configFile(configFileName, QSettings::IniFormat);
+    //QSettings configFile(configFileName, QSettings::IniFormat);
     voiceKConf.memoryFile[0] = configFile.value("VoiceKeyer/voiceMemoryFile1", "").toString();
     voiceKConf.memoryFile[1] = configFile.value("VoiceKeyer/voiceMemoryFile2", "").toString();
     voiceKConf.memoryFile[2] = configFile.value("VoiceKeyer/voiceMemoryFile3", "").toString();
@@ -587,9 +589,9 @@ void MainWindow::audioOutputInit(QString configFileName)
 }
 
 
-void MainWindow::loadCwKeyerConfig(QString configFileName)
+void MainWindow::loadCwKeyerConfig(const QSettings &configFile)
 {
-    QSettings configFile(configFileName, QSettings::IniFormat);
+    //QSettings configFile(configFileName, QSettings::IniFormat);
 
     //Set keyer COM port name
     cwKConf.comPort = configFile.value("CWKeyer/comPort", "").toString();
@@ -2044,20 +2046,22 @@ void MainWindow::on_action_Setup_triggered()
     setup.setModal(true);
     setup.exec();
 
+    QSettings configFile(AppPaths::config("catradio.ini"), QSettings::IniFormat);
+
     ui->lineEdit_vfoMain->setMode(guiConf.vfoDisplayMode);
     ui->lineEdit_vfoSub->setMode(guiConf.vfoDisplayMode);
 
     if (guiConf.cwKeyerMode == 1)
     {
         ui->actionCW_Keyer->setEnabled(true);
-        loadCwKeyerConfig("catradio.ini");
+        loadCwKeyerConfig(configFile);
     }
     else ui->action_Voice_Keyer->setEnabled(false);
 
     if (guiConf.voiceKeyerMode == 1)
     {
         ui->action_Voice_Keyer->setEnabled(true);
-        audioOutputInit("catradio.ini");
+        audioOutputInit(configFile);
     }
     else ui->action_Voice_Keyer->setEnabled(false);
 }
@@ -2068,8 +2072,9 @@ void MainWindow::on_action_Voice_Keyer_triggered()
     DialogVoiceKeyer voiceKeyer;
     voiceKeyer.setModal(true);
     voiceKeyer.exec();
+    QSettings configFile(AppPaths::config("catradio.ini"), QSettings::IniFormat);
 
-    audioOutputInit("catradio.ini");
+    audioOutputInit(configFile);
 }
 
 void MainWindow::on_actionCW_Keyer_triggered()
@@ -2078,33 +2083,35 @@ void MainWindow::on_actionCW_Keyer_triggered()
     DialogCWKeyer cwKeyer(winkeyer);
     cwKeyer.setModal(true);
     cwKeyer.exec();
+    QSettings configFile(AppPaths::config("catradio.ini"), QSettings::IniFormat);
 
-    loadCwKeyerConfig("catradio.ini");
+    loadCwKeyerConfig(configFile);
 }
 
 void MainWindow::on_action_LoadConfig_triggered()
 {
     QFile loadFile;
-    QString fileName = QFileDialog::getOpenFileName(this, tr("Load Config"), "./", tr("Config file (*.ini)"));
+    QString fileName = QFileDialog::getOpenFileName(this, tr("Load Config"), AppPaths::documents(), tr("Config file (*.ini)"));
     loadFile.setFileName(fileName);
     if (loadFile.exists())
     {
-        QFile::remove("./catradio.bak");
-        QFile::rename("./catradio.ini","./catradio.bak");
-        loadFile.copy("./catradio.ini");
+        QFile::remove(AppPaths::config("catradio.bak"));    //remove old backup
+        QFile::rename(AppPaths::config("catradio.ini"),AppPaths::config("catradio.bak"));   //create catradio.ini backup
+        loadFile.copy(AppPaths::config("catradio.ini"));
 
+        QSettings configFile(AppPaths::config("catradio.ini"), QSettings::IniFormat);
         //loadGuiConfig("catradio.ini");  //load GUI config
-        loadRigConfig("catradio.ini");  //load Rig config
+        loadRigConfig(configFile);  //load Rig config
     }
 }
 
 void MainWindow::on_action_SaveConfig_triggered()
 {
     QFile saveFile;
-    QString fileName = QFileDialog::getSaveFileName(this, tr("Save Config"), "./", tr("Config file (*.ini)"));
+    QString fileName = QFileDialog::getSaveFileName(this, tr("Save Config"), AppPaths::documents(), tr("Config file (*.ini)"));
     saveFile.setFileName(fileName);
     if (saveFile.exists()) saveFile.remove();
-    QFile::copy("./catradio.ini",fileName);
+    QFile::copy(AppPaths::config("catradio.ini"),fileName);
 }
 
 void MainWindow::on_action_RadioInfo_triggered()

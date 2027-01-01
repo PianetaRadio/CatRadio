@@ -18,6 +18,7 @@
 
 
 #include "debuglogger.h"
+#include "apppaths.h"
 
 #include <QDateTime>
 #include <QTextStream>
@@ -34,7 +35,7 @@ debugLogger::debugLogger() {}
 
 void debugLogger::install(QString fileName) //Install the debug message handler
 {
-    logFile.setFileName(fileName);    //Set debug log file
+    logFile.setFileName(AppPaths::data(fileName));    //Set debug log file
     if (logFile.open(QIODevice::WriteOnly | QIODevice::Text)) logFile.close();
 
     qInstallMessageHandler(debugLogger::messageHandler);    //Message handler

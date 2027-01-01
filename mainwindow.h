@@ -1,6 +1,6 @@
 /**
  ** This file is part of the CatRadio project.
- ** Copyright 2022-2025 Gianfranco Sordetti IZ8EWD <iz8ewd@pianetaradio.it>.
+ ** Copyright 2022-2027 Gianfranco Sordetti IZ8EWD <iz8ewd@pianetaradio.it>.
  **
  ** This program is free software: you can redistribute it and/or modify
  ** it under the terms of the GNU General Public License as published by
@@ -37,7 +37,7 @@
 #define RELEASE_DATE __DATE__
 #define VERSION_MAJ 1
 #define VERSION_MIN 5
-#define VERSION_MIC 0
+#define VERSION_MIC 1
 
 
 QT_BEGIN_NAMESPACE
@@ -193,10 +193,10 @@ private:
 
     void guiInit();
 
-    void loadGuiConfig(QString configFileName);
-    void loadRigConfig(QString configFileName);
-    void audioOutputInit(QString configFileName);
-    void loadCwKeyerConfig(QString configFileName);
+    void loadGuiConfig(const QSettings &configFile);
+    void loadRigConfig(const QSettings &configFile);
+    void audioOutputInit(const QSettings &configFile);
+    void loadCwKeyerConfig(const QSettings &configFile);
 
     void setSubMeter();
 

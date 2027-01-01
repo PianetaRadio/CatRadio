@@ -1,6 +1,5 @@
 # CatRadio
 
-[![Build](https://github.com/PianetaRadio/CatRadio/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/PianetaRadio/CatRadio/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/PianetaRadio/CatRadio)](https://github.com/PianetaRadio/CatRadio/releases/latest)
 [![License](https://img.shields.io/github/license/PianetaRadio/CatRadio)](LICENSE)
 [![Total downloads](https://img.shields.io/github/downloads/PianetaRadio/CatRadio/total?label=total%20downloads)](https://github.com/PianetaRadio/CatRadio/releases)
@@ -46,6 +45,7 @@ All versions are on the [Releases page](https://github.com/PianetaRadio/CatRadio
 | Debian 13 (trixie) | arm64 | Raspberry Pi, 64-bit OS | 6 (distro) | Built from source |
 | Debian 13 (trixie) | armhf | Raspberry Pi, 32-bit OS | 6 (distro) | Built from source |
 | Debian 12 (bookworm) | armhf | Raspberry Pi, 32-bit OS | 5 (distro) | Built from source |
+| Debian 11 (bullseye) | armhf | Raspberry Pi, 32-bit OS | 5 (distro) | Built from source |
 
 The latest Hamlib release available at build time is used.
 
@@ -80,7 +80,6 @@ Open **Config → Radio**:
 | Speed | Serial baud rate |
 | Refresh Rate | Polling interval in ms. 100–200 ms is usually enough; increase it for slow radios or when sharing the radio through `rigctld` |
 | CI-V Address | Icom only, in hexadecimal (without the trailing `h`) |
-| Full polling | Periodically reads all radio parameters. Disable it if the program is slow or unresponsive |
 
 In **Config → Setup** you can choose the VFO display tuning mode and the theme.
 

@@ -20,6 +20,7 @@
 #include "dialogvoicekeyer.h"
 #include "ui_dialogvoicekeyer.h"
 #include "guidata.h"
+#include "apppaths.h"
 
 #include <QFileDialog>
 #include <QSettings>
@@ -108,7 +109,7 @@ void DialogVoiceKeyer::on_buttonBox_accepted()
     voiceKConf.memoryFile[4] = ui->lineEdit_voiceK5->text();
 
     //* Save settings in catradio.ini
-    QSettings configFile(QString("catradio.ini"), QSettings::IniFormat);
+    QSettings configFile(AppPaths::config("catradio.ini"), QSettings::IniFormat);
     configFile.setValue("VoiceKeyer/voiceMemoryFile1", voiceKConf.memoryFile[0]);
     configFile.setValue("VoiceKeyer/voiceMemoryFile2", voiceKConf.memoryFile[1]);
     configFile.setValue("VoiceKeyer/voiceMemoryFile3", voiceKConf.memoryFile[2]);

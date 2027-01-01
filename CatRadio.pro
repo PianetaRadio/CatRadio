@@ -32,6 +32,7 @@ SOURCES += \
     winkeyer.cpp
 
 HEADERS += \
+    apppaths.h \
     debuglogger.h \
     dialogcommand.h \
     dialogconfig.h \
@@ -66,7 +67,7 @@ qnx: target.path = /tmp/$${TARGET}/bin
 else: unix:!android: target.path = /opt/$${TARGET}/bin
 !isEmpty(target.path): INSTALLS += target
 
-VERSION = 1.5.0
+VERSION = 1.5.1
 
 # Windows
 win32 {

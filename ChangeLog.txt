@@ -4,6 +4,7 @@ Change log
 (+ New, * Updated, - Removed)
 
 1.5.1 - 2027-01-xx
+	* Bug fix: Standard path
 	* Bug fix: Setup dialog
 
 1.5.0 - 2026-12-31
