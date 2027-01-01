@@ -3,6 +3,9 @@ CatRadio
 Change log
 (+ New, * Updated, - Removed)
 
+1.5.1 - 2027-01-xx
+	* Bug fix: Setup dialog
+
 1.5.0 - 2026-12-31
 	+ Manage Hamlib NET rigctld utility (experimental)
 	+ Sort rig list

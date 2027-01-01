@@ -1,6 +1,6 @@
 /**
  ** This file is part of the CatRadio project.
- ** Copyright 2022-2025 Gianfranco Sordetti IZ8EWD <iz8ewd@pianetaradio.it>.
+ ** Copyright 2022-2026 Gianfranco Sordetti IZ8EWD <iz8ewd@pianetaradio.it>.
  **
  ** This program is free software: you can redistribute it and/or modify
  ** it under the terms of the GNU General Public License as published by
@@ -21,6 +21,7 @@
 #include "ui_dialogsetup.h"
 
 #include "guidata.h"
+#include "apppaths.h"
 
 #include <QSettings>
 #include <QFile>
@@ -40,8 +41,8 @@ DialogSetup::DialogSetup(QWidget *parent) :
    if (guiConf.darkTheme) ui->radioButton_themeDark->setChecked(true);
    if (guiConf.cwKeyerMode == 1) ui->radioButton_cwKeyerMode_Keyer->setChecked(true);
    if (guiConf.voiceKeyerMode == 1) ui->radioButton_voiceKeyerMode_CatRadio->setChecked(true);
-   if (guiConf.peakHold) ui->checkBox_peakHold->setChecked(true);
-   if (guiConf.debugMode) ui->checkBox_debug->setChecked(true);
+   ui->checkBox_peakHold->setChecked(guiConf.peakHold);
+   ui->checkBox_debug->setChecked(guiConf.debugMode);
 }
 
 DialogSetup::~DialogSetup()
@@ -69,7 +70,7 @@ void DialogSetup::on_buttonBox_accepted()
     guiConf.debugMode = ui->checkBox_debug->isChecked();
 
     //* Save settings in catradio.ini
-    QSettings configFile(QString("catradio.ini"), QSettings::IniFormat);
+    QSettings configFile("catradio.ini", QSettings::IniFormat);
     configFile.setValue("vfoDisplayMode", guiConf.vfoDisplayMode);
     configFile.setValue("darkTheme", guiConf.darkTheme);
     configFile.setValue("cwKeyerMode", guiConf.cwKeyerMode);
