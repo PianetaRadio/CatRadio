@@ -181,7 +181,7 @@ jobs:
         with:
           name: catradio-windows-${{ matrix.arch }}-zip
           path: ${{ env.CATRADIO_WIN_ZIP }}
-          retention-days: 30
+          retention-days: 7
 
   build-deb:
     name: Linux (${{ matrix.distro }} - ${{ matrix.arch_name }})
@@ -250,64 +250,75 @@ jobs:
         with:
           platforms: arm
 
-      - name: Cache Hamlib build ${{ needs.fetch-hamlib.outputs.version }}
+      - name: Start build container
+        run: |
+          docker run -d --name builder --platform ${{ matrix.platform }} \
+            -e DEBIAN_FRONTEND=noninteractive \
+            -v "${{ github.workspace }}:/workspace" \
+            -v "${{ runner.temp }}:${{ runner.temp }}" \
+            -w /workspace \
+            ${{ matrix.docker_image }} sleep infinity
+
+      - name: Install build dependencies
+        shell: docker exec builder bash -e {0}
+        run: |
+          # Debian 11 is end of life: use the archive mirrors
+          if [ '${{ matrix.distro }}' = bullseye ]; then
+            printf '%s\n' \
+              'deb http://archive.debian.org/debian bullseye main' \
+              'deb http://archive.debian.org/debian bullseye-updates main' \
+              'deb http://archive.debian.org/debian-security bullseye-security main' \
+              > /etc/apt/sources.list
+            echo 'Acquire::Check-Valid-Until false;' > /etc/apt/apt.conf.d/99archive
+          fi
+          apt-get update
+          apt-get install -y build-essential curl ca-certificates pkg-config libusb-1.0-0-dev libudev-dev \
+            dpkg-dev file libgl-dev patchelf ${{ matrix.qt_packages }}
+
+      - name: Cache Hamlib ${{ needs.fetch-hamlib.outputs.version }}
+        id: cache-hamlib
         uses: actions/cache@v4
         with:
           path: hamlib_install
           key: hamlib-${{ needs.fetch-hamlib.outputs.version }}-${{ matrix.distro }}-${{ matrix.arch_name }}-lic
 
-      - name: Build Hamlib ${{ needs.fetch-hamlib.outputs.version }}, CatRadio, .deb and .tar.gz
+      - name: Build Hamlib ${{ needs.fetch-hamlib.outputs.version }}
+        if: steps.cache-hamlib.outputs.cache-hit != 'true'
+        shell: docker exec builder bash -e {0}
         run: |
-          docker run --rm --platform ${{ matrix.platform }} \
-            -e DEBIAN_FRONTEND=noninteractive \
-            -v "${{ github.workspace }}:/workspace" \
-            -w /workspace \
-            ${{ matrix.docker_image }} \
-            bash -c "
-              set -e
-              # Debian 11 is end of life: use the archive mirrors
-              if [ '${{ matrix.distro }}' = bullseye ]; then
-                printf '%s\n' \
-                  'deb http://archive.debian.org/debian bullseye main' \
-                  'deb http://archive.debian.org/debian bullseye-updates main' \
-                  'deb http://archive.debian.org/debian-security bullseye-security main' \
-                  > /etc/apt/sources.list
-                echo 'Acquire::Check-Valid-Until false;' > /etc/apt/apt.conf.d/99archive
-              fi
-              apt-get update
-              apt-get install -y build-essential curl ca-certificates pkg-config libusb-1.0-0-dev libudev-dev \
-                dpkg-dev file libgl-dev patchelf ${{ matrix.qt_packages }}
+          mkdir -p /tmp/hamlib_src
+          curl -fsSL '${{ needs.fetch-hamlib.outputs.src_url }}' -o /tmp/hamlib.tar.gz
+          tar -xzf /tmp/hamlib.tar.gz -C /tmp/hamlib_src --strip-components=1
+          cd /tmp/hamlib_src
+          ./configure --prefix=/workspace/hamlib_install --disable-static --without-cxx-binding --without-perl-binding --without-python-binding --without-tcl-binding --without-lua-binding
+          make -j$(nproc)
+          make install
+          cp LICENSE COPYING COPYING.LIB /workspace/hamlib_install/
+          chmod -R a+rwX /workspace/hamlib_install
 
-              if [ ! -f /workspace/hamlib_install/lib/libhamlib.so ] || [ ! -f /workspace/hamlib_install/LICENSE ]; then
-                mkdir -p /tmp/hamlib_src
-                curl -fsSL '${{ needs.fetch-hamlib.outputs.src_url }}' -o /tmp/hamlib.tar.gz
-                tar -xzf /tmp/hamlib.tar.gz -C /tmp/hamlib_src --strip-components=1
-                cd /tmp/hamlib_src
-                ./configure --prefix=/workspace/hamlib_install --disable-static --without-cxx-binding --without-perl-binding --without-python-binding --without-tcl-binding --without-lua-binding
-                make -j\$(nproc)
-                make install
-                cp LICENSE COPYING COPYING.LIB /workspace/hamlib_install/
-                cd /workspace
-              fi
+      - name: Build CatRadio
+        shell: docker exec builder bash -e {0}
+        run: |
+          ${{ matrix.qmake }} CatRadio.pro 'CONFIG+=release' 'HAMLIB_PREFIX=/workspace/hamlib_install'
+          make -j$(nproc)
 
-              ${{ matrix.qmake }} CatRadio.pro 'CONFIG+=release' 'HAMLIB_PREFIX=/workspace/hamlib_install'
-              make -j\$(nproc)
-
-              chmod +x scripts/build-deb.sh
-              ./scripts/build-deb.sh '${{ needs.fetch-hamlib.outputs.app_version }}' '${{ matrix.arch_name }}' '/workspace/hamlib_install' '${{ matrix.distro }}'
-              chmod -R a+rwX hamlib_install catradio_*_${{ matrix.arch_name }}.deb catradio-*-${{ matrix.arch_name }}.tar.gz
-            "
+      - name: Package .deb and .tar.gz
+        shell: docker exec builder bash -e {0}
+        run: |
+          chmod +x scripts/build-deb.sh
+          ./scripts/build-deb.sh '${{ needs.fetch-hamlib.outputs.app_version }}' '${{ matrix.arch_name }}' '/workspace/hamlib_install' '${{ matrix.distro }}'
+          chmod a+rw catradio_*_${{ matrix.arch_name }}.deb catradio-*-${{ matrix.arch_name }}.tar.gz
 
       - name: Upload .deb artifact (${{ matrix.distro }}-${{ matrix.arch_name }})
         uses: actions/upload-artifact@v4
         with:
           name: catradio-${{ matrix.distro }}-${{ matrix.arch_name }}-deb
           path: catradio_*_${{ matrix.arch_name }}.deb
-          retention-days: 30
+          retention-days: 7
 
       - name: Upload .tar.gz artifact (${{ matrix.distro }}-${{ matrix.arch_name }})
         uses: actions/upload-artifact@v4
         with:
           name: catradio-${{ matrix.distro }}-${{ matrix.arch_name }}-targz
           path: catradio-*-${{ matrix.arch_name }}.tar.gz
-          retention-days: 30
+          retention-days: 7

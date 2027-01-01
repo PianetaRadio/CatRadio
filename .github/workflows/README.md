@@ -31,12 +31,12 @@ The latest Hamlib release available at build time is used.
 
 | Type | File name | Contents |
 |---|---|---|
-| Windows ZIP | `catradio-<version>-windows-<arch>.zip` | CatRadio, Qt and Hamlib DLLs, `rigctld` |
+| Windows ZIP | `catradio-<version>-windows-<arch>.zip` | CatRadio, `catradio.png`, Qt and Hamlib DLLs, `rigctld` |
 | Debian package | `catradio_<version>+<distro>_<arch>.deb` | CatRadio, `libhamlib`, `rigctld`, desktop entry |
 | Linux archive | `catradio-<version>-<distro>-<arch>.tar.gz` | Same files as the `.deb` (Qt not included) |
 | Checksums | `SHA256SUMS` | Releases only |
 
-GitHub artifacts are named `catradio-<system>-<arch>-<format>` (e.g. `catradio-trixie-arm64-deb`) and are kept for 30 days.
+GitHub artifacts are named `catradio-<system>-<arch>-<format>` (e.g. `catradio-trixie-arm64-deb`) and are kept for 7 days.
 
 ### License files
 
