@@ -1,6 +1,6 @@
 /**
  ** This file is part of the CatRadio project.
- ** Copyright 2022-2024 Gianfranco Sordetti IZ8EWD <iz8ewd@pianetaradio.it>.
+ ** Copyright 2022-2027 Gianfranco Sordetti IZ8EWD <iz8ewd@pianetaradio.it>.
  **
  ** This program is free software: you can redistribute it and/or modify
  ** it under the terms of the GNU General Public License as published by
@@ -68,34 +68,34 @@ DialogVoiceKeyer::~DialogVoiceKeyer()
 
 void DialogVoiceKeyer::on_pushButton_voiceK1_clicked()
 {
-    voiceKConf.memoryFile[0] = QFileDialog::getOpenFileName(this, tr("Select file"), "./", tr("Audio file (*.wav *.mp3)"));
+    voiceKConf.memoryFile[0] = QFileDialog::getOpenFileName(this, tr("Select file"), AppPaths::documents(), tr("Audio file (*.wav *.mp3)"));
     ui->lineEdit_voiceK1->setText(voiceKConf.memoryFile[0]);
 }
 
 void DialogVoiceKeyer::on_pushButton_voiceK2_clicked()
 {
-    voiceKConf.memoryFile[1] = QFileDialog::getOpenFileName(this, tr("Select file"), "./", tr("Audio file (*.wav *.mp3)"));
+    voiceKConf.memoryFile[1] = QFileDialog::getOpenFileName(this, tr("Select file"), AppPaths::documents(), tr("Audio file (*.wav *.mp3)"));
     ui->lineEdit_voiceK2->setText(voiceKConf.memoryFile[1]);
 }
 
 
 void DialogVoiceKeyer::on_pushButton_voiceK3_clicked()
 {
-    voiceKConf.memoryFile[2] = QFileDialog::getOpenFileName(this, tr("Select file"), "./", tr("Audio file (*.wav *.mp3)"));
+    voiceKConf.memoryFile[2] = QFileDialog::getOpenFileName(this, tr("Select file"), AppPaths::documents(), tr("Audio file (*.wav *.mp3)"));
     ui->lineEdit_voiceK3->setText(voiceKConf.memoryFile[2]);
 }
 
 
 void DialogVoiceKeyer::on_pushButton_voiceK4_clicked()
 {
-    voiceKConf.memoryFile[3] = QFileDialog::getOpenFileName(this, tr("Select file"), "./", tr("Audio file (*.wav *.mp3)"));
+    voiceKConf.memoryFile[3] = QFileDialog::getOpenFileName(this, tr("Select file"), AppPaths::documents(), tr("Audio file (*.wav *.mp3)"));
     ui->lineEdit_voiceK4->setText(voiceKConf.memoryFile[3]);
 }
 
 
 void DialogVoiceKeyer::on_pushButton_voiceK5_clicked()
 {
-    voiceKConf.memoryFile[4] = QFileDialog::getOpenFileName(this, tr("Select file"), "./", tr("Audio file (*.wav *.mp3)"));
+    voiceKConf.memoryFile[4] = QFileDialog::getOpenFileName(this, tr("Select file"), AppPaths::documents(), tr("Audio file (*.wav *.mp3)"));
     ui->lineEdit_voiceK5->setText(voiceKConf.memoryFile[4]);
 }
 
