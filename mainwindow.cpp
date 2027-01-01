@@ -491,8 +491,6 @@ void MainWindow::guiInit()
 
 void MainWindow::loadGuiConfig(const QSettings &configFile)
 {
-    //QSettings configFile(AppPaths::config(configFileName), QSettings::IniFormat);
-
     guiConf.vfoDisplayMode = configFile.value("vfoDisplayMode", 0).toInt();
     guiConf.darkTheme = configFile.value("darkTheme", false).toBool();
     guiConf.cwKeyerMode = configFile.value("cwKeyerMode", 0).toInt();
@@ -519,8 +517,6 @@ void MainWindow::loadGuiConfig(const QSettings &configFile)
 
 void MainWindow::loadRigConfig(const QSettings &configFile)
 {
-    //QSettings configFile(configFileName, QSettings::IniFormat);
-
     rigCom.rigModel = configFile.value("rigModel", 0).toUInt();
     rigCom.rigPort = configFile.value("rigPort").toString();
     rigCom.serialSpeed = configFile.value("serialSpeed", 9600).toUInt();
@@ -543,7 +539,6 @@ void MainWindow::loadRigConfig(const QSettings &configFile)
 void MainWindow::audioOutputInit(const QSettings &configFile)
 {
     //Set audio file names associated to keyer memory buttons
-    //QSettings configFile(configFileName, QSettings::IniFormat);
     voiceKConf.memoryFile[0] = configFile.value("VoiceKeyer/voiceMemoryFile1", "").toString();
     voiceKConf.memoryFile[1] = configFile.value("VoiceKeyer/voiceMemoryFile2", "").toString();
     voiceKConf.memoryFile[2] = configFile.value("VoiceKeyer/voiceMemoryFile3", "").toString();
@@ -591,8 +586,6 @@ void MainWindow::audioOutputInit(const QSettings &configFile)
 
 void MainWindow::loadCwKeyerConfig(const QSettings &configFile)
 {
-    //QSettings configFile(configFileName, QSettings::IniFormat);
-
     //Set keyer COM port name
     cwKConf.comPort = configFile.value("CWKeyer/comPort", "").toString();
 
@@ -2100,7 +2093,7 @@ void MainWindow::on_action_LoadConfig_triggered()
         loadFile.copy(AppPaths::config("catradio.ini"));
 
         QSettings configFile(AppPaths::config("catradio.ini"), QSettings::IniFormat);
-        //loadGuiConfig("catradio.ini");  //load GUI config
+        loadGuiConfig(configFile);  //load GUI config
         loadRigConfig(configFile);  //load Rig config
     }
 }
@@ -2159,7 +2152,7 @@ void MainWindow::on_action_AboutCatRadio_triggered()
     msgBox.setTextFormat(Qt::RichText);
     QString version = QString::number(VERSION_MAJ)+"."+QString::number(VERSION_MIN)+"."+QString::number(VERSION_MIC);
     msgBox.setText("<b>CatRadio</b> <i>Radio control software</i><br/>version "+version+" "+RELEASE_DATE);
-    msgBox.setInformativeText("<p>Copyright (C) 2022-2026 Gianfranco Sordetti IZ8EWD<br/>"
+    msgBox.setInformativeText("<p>Copyright (C) 2022-2027 Gianfranco Sordetti IZ8EWD<br/>"
                               "<a href='https://www.pianetaradio.it' style='color: #668fb8'>www.pianetaradio.it</a></p>"
                               "<p>This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.<br/>"
                               "This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.<br/>"

@@ -32,7 +32,7 @@
 #include <QSettings>
 
 #include "rig.h"
-#include "winkeyer.h"
+
 
 #define RELEASE_DATE __DATE__
 #define VERSION_MAJ 1
@@ -189,7 +189,6 @@ private:
 #endif
 
     RIG *my_rig;
-    //WinKeyer *winkeyer = nullptr;
 
     void guiInit();
 
