@@ -144,6 +144,8 @@ jobs:
       - name: Build CatRadio
         run: |
           $ErrorActionPreference = 'Stop'
+          # hamlib/ and hamlib_w32/ are for local builds only: remove them so their headers are not used
+          Remove-Item -Recurse -Force hamlib, hamlib_w32 -ErrorAction SilentlyContinue
           qmake CatRadio.pro "CONFIG+=release" "HAMLIB_PREFIX=$env:HAMLIB_PREFIX"
           $jobs = [Math]::Max(1, [int]$env:NUMBER_OF_PROCESSORS)
           mingw32-make -j $jobs
@@ -299,6 +301,8 @@ jobs:
       - name: Build CatRadio
         shell: docker exec builder bash -e {0}
         run: |
+          # hamlib/ and hamlib_w32/ are for local builds only: remove them so their headers are not used
+          rm -rf hamlib hamlib_w32
           ${{ matrix.qmake }} CatRadio.pro 'CONFIG+=release' 'HAMLIB_PREFIX=/workspace/hamlib_install'
           make -j$(nproc)
 
