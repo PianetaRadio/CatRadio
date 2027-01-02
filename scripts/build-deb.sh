@@ -68,16 +68,21 @@ cat <<EOF > debian/control
 Source: ${PKG_NAME}
 
 Package: ${PKG_NAME}
+Architecture: any
 EOF
 
-SHLIB_DEPS=$(dpkg-shlibdeps -O \
+SHLIB_OUTPUT=$(dpkg-shlibdeps -O \
     -l"${STAGE_DIR}/usr/lib/catradio" \
     --ignore-missing-info \
     "${STAGE_DIR}/usr/bin/catradio" \
     "${STAGE_DIR}/usr/lib/catradio/rigctld" \
-    "${STAGE_DIR}/usr/lib/catradio/"libhamlib.so.*.* \
-    | sed 's/^shlibs:Depends=//')
+    "${STAGE_DIR}/usr/lib/catradio/"libhamlib.so.*.*)
 rm -rf debian
+SHLIB_DEPS=$(echo "${SHLIB_OUTPUT}" | sed -n 's/^shlibs:Depends=//p')
+if [ -z "${SHLIB_DEPS}" ]; then
+    echo "ERROR: no package dependencies found" >&2
+    exit 1
+fi
 
 INSTALLED_SIZE=$(du -sk "${STAGE_DIR}/usr" | cut -f1)
 HAMLIB_VER=$("${HAMLIB_PREFIX}/bin/rigctl" --version 2>/dev/null | head -n1 || echo "Hamlib latest")
